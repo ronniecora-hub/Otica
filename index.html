@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ótica Virtual</title>
+
+<style>
+body {
+  margin: 0;
+  background: black;
+  overflow: hidden;
+}
+
+video {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#oculos {
+  position: absolute;
+  pointer-events: none;
+  transition: all 0.05s linear;
+}
+
+#menu {
+  position: absolute;
+  bottom: 20px;
+  width: 100%;
+  text-align: center;
+}
+
+button {
+  padding: 10px;
+  margin: 5px;
+  border-radius: 8px;
+  border: none;
+  background: white;
+}
+</style>
+
+</head>
+
+<body>
+
+<video id="video" autoplay playsinline></video>
+<img id="oculos" width="200">
+
+<div id="menu">
+  <button onclick="trocar(0)">Dubai</button>
+  <button onclick="trocar(1)">Itália</button>
+</div>
+
+<script type="module">
+
+import vision from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0";
+
+const { FaceLandmarker, FilesetResolver } = vision;
+
+const video = document.getElementById("video");
+const oculos = document.getElementById("oculos");
+
+const modelos = [
+  "https://i.imgur.com/9Q9Z6hK.png",
+  "https://i.imgur.com/9Q9Z6hK.png"
+];
+
+oculos.src = modelos[0];
+
+window.trocar = (i) => {
+  oculos.src = modelos[i];
+};
+
+async function start() {
+
+  const resolver = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0/wasm"
+  );
+
+  const faceLandmarker = await FaceLandmarker.createFromOptions(resolver, {
+    baseOptions: {
+      modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+    },
+    runningMode: "VIDEO",
+    numFaces: 1
+  });
+
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: "user" }
+  });
+
+  video.srcObject = stream;
+
+  video.onloadeddata = () => detect();
+
+  function detect() {
+
+    const results = faceLandmarker.detectForVideo(video, performance.now());
+
+    if (results.faceLandmarks && results.faceLandmarks.length > 0) {
+
+      const face = results.faceLandmarks[0];
+
+      const leftEye = face[33];
+      const rightEye = face[263];
+
+      const x = (leftEye.x + rightEye.x) / 2 * window.innerWidth;
+      const y = (leftEye.y + rightEye.y) / 2 * window.innerHeight;
+
+      const dist = Math.abs(rightEye.x - leftEye.x);
+      const size = dist * window.innerWidth * 2.2;
+
+      oculos.style.display = "block";
+      oculos.style.left = x + "px";
+      oculos.style.top = y + "px";
+      oculos.style.width = size + "px";
+      oculos.style.transform = "translate(-50%, -50%)";
+
+    } else {
+      oculos.style.display = "none";
+    }
+
+    requestAnimationFrame(detect);
+  }
+}
+
+start();
+
+</script>
+
+</body>
+</html>
